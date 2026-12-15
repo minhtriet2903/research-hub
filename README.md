@@ -1,110 +1,118 @@
-<a href="https://demo-nextjs-with-supabase.vercel.app/">
-  <img alt="Next.js and Supabase Starter Kit - the fastest way to build apps with Next.js and Supabase" src="https://demo-nextjs-with-supabase.vercel.app/opengraph-image.png">
-  <h1 align="center">Next.js and Supabase Starter Kit</h1>
-</a>
+# Research Hub
 
-<p align="center">
- The fastest way to build apps with Next.js and Supabase
-</p>
+Website giới thiệu nhóm nghiên cứu: đội ngũ, các chủ đề nghiên cứu và tra cứu công trình đã công bố.
 
-<p align="center">
-  <a href="#features"><strong>Features</strong></a> ·
-  <a href="#demo"><strong>Demo</strong></a> ·
-  <a href="#deploy-to-vercel"><strong>Deploy to Vercel</strong></a> ·
-  <a href="#clone-and-run-locally"><strong>Clone and run locally</strong></a> ·
-  <a href="#feedback-and-issues"><strong>Feedback and issues</strong></a>
-  <a href="#more-supabase-examples"><strong>More Examples</strong></a>
-</p>
-<br/>
+Xây dựng bằng **Next.js 16** (App Router, Cache Components), **Supabase** (Postgres), **Tailwind CSS** và shadcn/ui.
 
-## Features
+## Các trang
 
-- Works across the entire [Next.js](https://nextjs.org) stack
-  - App Router
-  - Pages Router
-  - Proxy
-  - Client
-  - Server
-  - It just works!
-- supabase-ssr. A package to configure Supabase Auth to use cookies
-- Password-based authentication block installed via the [Supabase UI Library](https://supabase.com/ui/docs/nextjs/password-based-auth)
-- Styling with [Tailwind CSS](https://tailwindcss.com)
-- Components with [shadcn/ui](https://ui.shadcn.com/)
-- Optional deployment with [Supabase Vercel Integration and Vercel deploy](#deploy-your-own)
-  - Environment variables automatically assigned to Vercel project
+| Đường dẫn | Nội dung |
+|---|---|
+| `/` | Giới thiệu nhóm, số liệu tổng quan, danh sách thành viên |
+| `/topics` | Các chủ đề nghiên cứu, người phụ trách, số công trình của từng chủ đề |
+| `/publications` | Tìm công trình theo từ khoá (gõ không dấu cũng được), lọc theo chủ đề, năm, loại. Bộ lọc nằm trên URL nên có thể chia sẻ link |
+| `/admin` | Trang quản trị (bản demo): danh sách công trình, thêm và xoá |
 
-## Demo
+> **Lưu ý:** `/admin` **chưa có xác thực**: ai có link cũng vào được. Thêm và xoá ở đây chỉ thay đổi trên trình duyệt, **không ghi vào database**, tải lại trang là mất.
 
-You can view a fully working demo at [demo-nextjs-with-supabase.vercel.app](https://demo-nextjs-with-supabase.vercel.app/).
+## Chạy trên máy
 
-## Deploy to Vercel
+Yêu cầu: Node.js 20 trở lên và một project Supabase (gói Free là đủ).
 
-Vercel deployment will guide you through creating a Supabase account and project.
-
-After installation of the Supabase integration, all relevant environment variables will be assigned to the project so the deployment is fully functioning.
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&project-name=nextjs-with-supabase&repository-name=nextjs-with-supabase&demo-title=nextjs-with-supabase&demo-description=This+starter+configures+Supabase+Auth+to+use+cookies%2C+making+the+user%27s+session+available+throughout+the+entire+Next.js+app+-+Client+Components%2C+Server+Components%2C+Route+Handlers%2C+Server+Actions+and+Middleware.&demo-url=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2F&external-id=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&demo-image=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2Fopengraph-image.png)
-
-The above will also clone the Starter kit to your GitHub, you can clone that locally and develop locally.
-
-If you wish to just develop locally and not deploy to Vercel, [follow the steps below](#clone-and-run-locally).
-
-## Clone and run locally
-
-1. You'll first need a Supabase project which can be made [via the Supabase dashboard](https://database.new)
-
-2. Create a Next.js app using the Supabase Starter template npx command
-
-   ```bash
-   npx create-next-app --example with-supabase with-supabase-app
-   ```
-
-   ```bash
-   yarn create next-app --example with-supabase with-supabase-app
-   ```
-
-   ```bash
-   pnpm create next-app --example with-supabase with-supabase-app
-   ```
-
-3. Use `cd` to change into the app's directory
-
-   ```bash
-   cd with-supabase-app
-   ```
-
-4. Rename `.env.example` to `.env.local` and update the following:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=[INSERT SUPABASE PROJECT URL]
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=[INSERT SUPABASE PROJECT API PUBLISHABLE OR ANON KEY]
+```bash
+npm install
+cp .env.example .env.local   # rồi điền giá trị thật, xem bên dưới
+npm run dev                  # http://localhost:3000
 ```
 
-> [!NOTE]
-> This example uses `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, which refers to Supabase's new **publishable** key format.
-> Both legacy **anon** keys and new **publishable** keys can be used with this variable name during the transition period. Supabase's dashboard may show `NEXT_PUBLIC_SUPABASE_ANON_KEY`; its value can be used in this example.
-> See the [full announcement](https://github.com/orgs/supabase/discussions/29260) for more information.
+### Biến môi trường
 
-Both `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` can be found in [your Supabase project's API settings](https://supabase.com/dashboard/project/_?showConnect=true)
+Lấy trong Supabase Dashboard → **Project Settings → API**, điền vào `.env.local`:
 
-5. You can now run the Next.js local development server:
+```
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-hoặc-anon-key>
+```
 
-   ```bash
-   npm run dev
-   ```
+`.env.local` đã nằm trong `.gitignore`. Đừng điền giá trị thật vào `.env.example`, vì file đó được commit.
 
-   The starter kit should now be running on [localhost:3000](http://localhost:3000/).
+## Thiết lập database
 
-6. This template comes with the default shadcn/ui style initialized. If you instead want other ui.shadcn styles, delete `components.json` and [re-install shadcn/ui](https://ui.shadcn.com/docs/installation/next)
+Chạy lần lượt hai file trong **Supabase Dashboard → SQL Editor**:
 
-> Check out [the docs for Local Development](https://supabase.com/docs/guides/getting-started/local-development) to also run Supabase locally.
+1. [`supabase/migrations/20261214000000_init_schema.sql`](supabase/migrations/20261214000000_init_schema.sql): tạo bảng, view và quyền truy cập (RLS).
+2. [`supabase/seed.sql`](supabase/seed.sql): dữ liệu mẫu (tên người và công trình là **hư cấu**, thay bằng dữ liệu thật của nhóm).
 
-## Feedback and issues
+Mỗi file chỉ chạy một lần: chạy lại sẽ báo lỗi bảng đã tồn tại, hoặc bị trùng dữ liệu.
 
-Please file feedback and issues over on the [Supabase GitHub org](https://github.com/supabase/supabase/issues/new/choose).
+Nếu dùng Supabase CLI: `npx supabase link --project-ref <ref>` rồi `npx supabase db push` để tạo bảng (không tự chạy seed).
 
-## More Supabase examples
+### Cấu trúc dữ liệu
 
-- [Next.js Subscription Payments Starter](https://github.com/vercel/nextjs-subscription-payments)
-- [Cookie-based Auth and the Next.js 13 App Router (free course)](https://youtube.com/playlist?list=PL5S4mPUpp4OtMhpnp93EFSo42iQ40XjbF)
-- [Supabase Auth and the Next.js App Router](https://github.com/supabase/supabase/tree/master/examples/auth/nextjs)
+| Bảng / view | Nội dung |
+|---|---|
+| `members` | Thành viên: tên, học hàm/học vị, vai trò, giới thiệu, chuyên môn, email, ảnh, thứ tự hiển thị |
+| `topics` | Chủ đề nghiên cứu, có `slug` riêng dùng trên URL |
+| `topic_leads` | Thành viên phụ trách chủ đề (n-n) |
+| `publications` | Công trình. `type` là một trong `journal`, `conference`, `book`, `thesis`. `authors` là danh sách tên vì có tác giả ngoài nhóm |
+| `publication_topics` | Công trình thuộc chủ đề (n-n) |
+| `topics_with_leads`, `publications_with_topics` | View gộp sẵn quan hệ, trả về đúng dạng các kiểu trong `lib/types.ts` |
+
+**Quyền truy cập:** ai cũng đọc được. Thêm, sửa, xoá chỉ dành cho người đã đăng nhập, nhưng **bất kỳ** tài khoản nào đã đăng nhập đều làm được. Cần siết lại khi có phân quyền admin.
+
+## Cấu trúc code
+
+```
+app/
+  (site)/              3 trang công khai + header/footer chung
+  admin/               trang quản trị (demo)
+  auth/, protected/    luồng đăng nhập có sẵn từ template Supabase (chưa dùng)
+components/
+  site/                thành phần của trang công khai
+  admin/               bảng và form quản lý công trình
+  ui/                  shadcn/ui
+lib/
+  types.ts             kiểu dữ liệu dùng chung
+  data/index.ts        lớp truy cập dữ liệu: các trang chỉ lấy dữ liệu qua đây
+  supabase/            client Supabase (public.ts: không cookies, dùng cho dữ liệu công khai)
+supabase/              migration và seed
+```
+
+### Cache dữ liệu
+
+Các hàm trong `lib/data/index.ts` dùng `"use cache"`, nên dữ liệu sửa trên Supabase **sẽ hiện lên web trong vòng tối đa 15 phút**. Mỗi nhóm dữ liệu có tag (`members`, `topics`, `publications`): khi trang admin ghi được vào database thì gọi `revalidateTag(...)` để web cập nhật ngay.
+
+Tìm kiếm công trình lấy toàn bộ danh sách rồi lọc trên server Next.js. Cách này phù hợp khi còn ít hơn vài nghìn công trình.
+
+## Deploy lên Vercel
+
+1. Đẩy code lên GitHub.
+2. Trên [vercel.com](https://vercel.com), chọn **Add New → Project** và import repo.
+3. Thêm hai biến `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` trong **Settings → Environment Variables**. Lúc build cũng truy vấn Supabase, nên thiếu biến thì build lỗi.
+4. Deploy. Từ đó mỗi lần push lên GitHub, Vercel tự deploy lại.
+
+**Không deploy lên GitHub Pages được**, vì GitHub Pages chỉ phục vụ file tĩnh, còn web cần server cho trang tìm kiếm, phần làm mới session (`proxy.ts`) và cache.
+
+### Giới hạn gói miễn phí
+
+- **Vercel Hobby:** chỉ dùng cho mục đích cá nhân, phi thương mại.
+- **Supabase Free:** project bị **tạm dừng nếu không có hoạt động khoảng 1 tuần**. Khi đó web không lấy được dữ liệu và deploy cũng lỗi. Vào dashboard bấm **Restore** để chạy lại.
+
+Xem bảng giá hiện hành của Vercel và Supabase để biết giới hạn chính xác.
+
+## Việc tiếp theo
+
+- [ ] Bảo vệ `/admin` bằng Supabase Auth (đã có sẵn trang `/auth/login` và `proxy.ts`)
+- [ ] Cho trang admin ghi thật vào database bằng Server Actions, kèm `revalidateTag`
+- [ ] Trang quản trị cho Chủ đề và Thành viên
+- [ ] Phân quyền admin trong RLS thay cho "mọi tài khoản đã đăng nhập"
+- [ ] Thay dữ liệu mẫu bằng dữ liệu thật của nhóm
+
+## Lệnh
+
+| Lệnh | Tác dụng |
+|---|---|
+| `npm run dev` | Chạy môi trường phát triển |
+| `npm run build` | Build production (cần biến môi trường và Supabase đang chạy) |
+| `npm run start` | Chạy bản đã build |
+| `npm run lint` | Kiểm tra lint |
