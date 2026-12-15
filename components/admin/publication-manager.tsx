@@ -1,56 +1,54 @@
 "use client";
 
-// DEMO: thêm/xoá chỉ thay đổi state trên trình duyệt, tải lại trang là mất.
-// Khi có Supabase: chuyển handleAdd/handleDelete thành Server Actions ghi vào bảng publications.
-import { useState } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+// Thêm/xoá gọi Server Actions (app/admin/actions.ts) ghi thẳng vào Supabase.
+// Sau khi ghi, server gửi lại danh sách mới qua props `publications`.
+import { useOptimistic, useState, useTransition } from "react";
+import { Loader2, Plus, Trash2, X } from "lucide-react";
+import { addPublication, deletePublication } from "@/app/admin/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  PUBLICATION_TYPE_LABELS,
-  type Publication,
-  type PublicationType,
-  type Topic,
-} from "@/lib/types";
+import { PUBLICATION_TYPE_LABELS, type Publication, type Topic } from "@/lib/types";
 
 const fieldClass =
   "flex w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 
 export function PublicationManager({
-  initialPublications,
+  publications,
   topics,
 }: {
-  initialPublications: Publication[];
+  publications: Publication[];
   topics: Topic[];
 }) {
-  const [publications, setPublications] = useState(initialPublications);
   const [showForm, setShowForm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isSaving, startSaving] = useTransition();
+  const [, startDeleting] = useTransition();
+  // Ẩn ngay dòng đang xoá, không chờ server trả về
+  const [visible, removeOptimistic] = useOptimistic(publications, (list, id: string) =>
+    list.filter((p) => p.id !== id),
+  );
   const topicName = new Map(topics.map((t) => [t.slug, t.name]));
 
   function handleAdd(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const text = (k: string) => String(data.get(k) ?? "").trim();
-
-    const publication: Publication = {
-      id: crypto.randomUUID(),
-      title: text("title"),
-      authors: text("authors").split(",").map((a) => a.trim()).filter(Boolean),
-      year: Number(text("year")),
-      venue: text("venue"),
-      type: text("type") as PublicationType,
-      topicSlugs: data.getAll("topics").map(String),
-      abstract: text("abstract"),
-    };
-
-    setPublications((prev) => [publication, ...prev]);
-    setShowForm(false);
+    const formData = new FormData(e.currentTarget);
+    setError(null);
+    startSaving(async () => {
+      const result = await addPublication(formData);
+      if (result.ok) setShowForm(false);
+      else setError(result.error);
+    });
   }
 
   function handleDelete(p: Publication) {
     if (!confirm(`Xoá công trình "${p.title}"?`)) return;
-    setPublications((prev) => prev.filter((x) => x.id !== p.id));
+    setError(null);
+    startDeleting(async () => {
+      removeOptimistic(p.id);
+      const result = await deletePublication(p.id);
+      if (!result.ok) setError(result.error);
+    });
   }
 
   return (
@@ -58,9 +56,7 @@ export function PublicationManager({
       <header className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Công trình nghiên cứu</h1>
-          <p className="text-sm text-muted-foreground">
-            {publications.length} công trình · Bản demo, thay đổi sẽ mất khi tải lại trang.
-          </p>
+          <p className="text-sm text-muted-foreground">{visible.length} công trình</p>
         </div>
         {!showForm && (
           <Button onClick={() => setShowForm(true)}>
@@ -68,6 +64,18 @@ export function PublicationManager({
           </Button>
         )}
       </header>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-4 rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          <span>{error}</span>
+          <button onClick={() => setError(null)} aria-label="Đóng thông báo">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {showForm && (
         <form onSubmit={handleAdd} className="flex flex-col gap-4 rounded-xl border p-5">
@@ -78,7 +86,7 @@ export function PublicationManager({
             </Button>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <fieldset disabled={isSaving} className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5 sm:col-span-2">
               <Label htmlFor="title">Tên công trình *</Label>
               <Input id="title" name="title" required />
@@ -113,8 +121,16 @@ export function PublicationManager({
               <Label htmlFor="venue">Nơi công bố *</Label>
               <Input id="venue" name="venue" required placeholder="Tên tạp chí / hội nghị / NXB" />
             </div>
-            <fieldset className="flex flex-col gap-1.5 sm:col-span-2">
-              <legend className="mb-1.5 text-sm font-medium">Chủ đề</legend>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="doi">DOI</Label>
+              <Input id="doi" name="doi" placeholder="10.xxxx/xxxxx" />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="url">Đường dẫn</Label>
+              <Input id="url" name="url" type="url" placeholder="https://..." />
+            </div>
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <span className="text-sm font-medium">Chủ đề</span>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
                 {topics.map((t) => (
                   <label key={t.slug} className="flex items-center gap-2 text-sm">
@@ -123,18 +139,20 @@ export function PublicationManager({
                   </label>
                 ))}
               </div>
-            </fieldset>
+            </div>
             <div className="flex flex-col gap-1.5 sm:col-span-2">
               <Label htmlFor="abstract">Tóm tắt</Label>
               <textarea id="abstract" name="abstract" rows={3} className={`${fieldClass} py-2`} />
             </div>
-          </div>
+          </fieldset>
 
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
+            <Button type="button" variant="outline" onClick={() => setShowForm(false)} disabled={isSaving}>
               Huỷ
             </Button>
-            <Button type="submit">Lưu</Button>
+            <Button type="submit" disabled={isSaving}>
+              {isSaving && <Loader2 className="animate-spin" />} Lưu
+            </Button>
           </div>
         </form>
       )}
@@ -151,14 +169,14 @@ export function PublicationManager({
             </tr>
           </thead>
           <tbody className="divide-y">
-            {publications.length === 0 && (
+            {visible.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
                   Chưa có công trình nào.
                 </td>
               </tr>
             )}
-            {publications.map((p) => (
+            {visible.map((p) => (
               <tr key={p.id} className="align-top">
                 <td className="px-4 py-3">
                   <div className="font-medium">{p.title}</div>

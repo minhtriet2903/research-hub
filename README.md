@@ -11,9 +11,9 @@ Xây dựng bằng **Next.js 16** (App Router, Cache Components), **Supabase** (
 | `/` | Giới thiệu nhóm, số liệu tổng quan, danh sách thành viên |
 | `/topics` | Các chủ đề nghiên cứu, người phụ trách, số công trình của từng chủ đề |
 | `/publications` | Tìm công trình theo từ khoá (gõ không dấu cũng được), lọc theo chủ đề, năm, loại. Bộ lọc nằm trên URL nên có thể chia sẻ link |
-| `/admin` | Trang quản trị (bản demo): danh sách công trình, thêm và xoá |
+| `/admin` | Trang quản trị: danh sách công trình, thêm và xoá (ghi thẳng vào Supabase) |
 
-> **Lưu ý:** `/admin` **chưa có xác thực**: ai có link cũng vào được. Thêm và xoá ở đây chỉ thay đổi trên trình duyệt, **không ghi vào database**, tải lại trang là mất.
+> **Cảnh báo:** `/admin` **chưa có đăng nhập**: ai có link cũng vào được và **thêm, xoá được dữ liệu thật**. Chỉ deploy công khai khi đã chấp nhận rủi ro này, hoặc chưa đặt `SUPABASE_SECRET_KEY` trên Vercel (khi đó trang admin vẫn xem được nhưng không ghi được). Khi làm đăng nhập, thêm kiểm tra vào hàm `assertCanWrite()` trong `app/admin/actions.ts`.
 
 ## Chạy trên máy
 
@@ -32,7 +32,10 @@ Lấy trong Supabase Dashboard → **Project Settings → API**, điền vào `.
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-hoặc-anon-key>
+SUPABASE_SECRET_KEY=<secret-key>
 ```
+
+`SUPABASE_SECRET_KEY` (mục **API Keys → Secret keys**) có toàn quyền trên database, chỉ dùng trên server cho các thao tác ghi ở trang admin. **Không** thêm tiền tố `NEXT_PUBLIC_`, không commit, không chia sẻ. Thiếu biến này thì web vẫn chạy, chỉ trang admin báo lỗi khi thêm/xoá.
 
 `.env.local` đã nằm trong `.gitignore`. Đừng điền giá trị thật vào `.env.example`, vì file đó được commit.
 
@@ -65,7 +68,7 @@ Nếu dùng Supabase CLI: `npx supabase link --project-ref <ref>` rồi `npx sup
 ```
 app/
   (site)/              3 trang công khai + header/footer chung
-  admin/               trang quản trị (demo)
+  admin/               trang quản trị + Server Actions thêm/xoá (actions.ts)
   auth/, protected/    luồng đăng nhập có sẵn từ template Supabase (chưa dùng)
 components/
   site/                thành phần của trang công khai
@@ -74,13 +77,13 @@ components/
 lib/
   types.ts             kiểu dữ liệu dùng chung
   data/index.ts        lớp truy cập dữ liệu: các trang chỉ lấy dữ liệu qua đây
-  supabase/            client Supabase (public.ts: không cookies, dùng cho dữ liệu công khai)
+  supabase/            client Supabase: public.ts (đọc dữ liệu công khai), admin.ts (ghi bằng secret key, chỉ server)
 supabase/              migration và seed
 ```
 
 ### Cache dữ liệu
 
-Các hàm trong `lib/data/index.ts` dùng `"use cache"`, nên dữ liệu sửa trên Supabase **sẽ hiện lên web trong vòng tối đa 15 phút**. Mỗi nhóm dữ liệu có tag (`members`, `topics`, `publications`): khi trang admin ghi được vào database thì gọi `revalidateTag(...)` để web cập nhật ngay.
+Các hàm trong `lib/data/index.ts` dùng `"use cache"`, nên dữ liệu sửa trên Supabase **sẽ hiện lên web trong vòng tối đa 15 phút**. Mỗi nhóm dữ liệu có tag (`members`, `topics`, `publications`). Thêm/xoá ở trang admin gọi `updateTag("publications")` nên web cập nhật ngay. Sửa trực tiếp trên Supabase Dashboard thì phải chờ tối đa 15 phút.
 
 Tìm kiếm công trình lấy toàn bộ danh sách rồi lọc trên server Next.js. Cách này phù hợp khi còn ít hơn vài nghìn công trình.
 
@@ -88,7 +91,7 @@ Tìm kiếm công trình lấy toàn bộ danh sách rồi lọc trên server Ne
 
 1. Đẩy code lên GitHub.
 2. Trên [vercel.com](https://vercel.com), chọn **Add New → Project** và import repo.
-3. Thêm hai biến `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` trong **Settings → Environment Variables**. Lúc build cũng truy vấn Supabase, nên thiếu biến thì build lỗi.
+3. Thêm các biến `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (và `SUPABASE_SECRET_KEY` nếu muốn trang admin ghi được) trong **Settings → Environment Variables**. Lúc build cũng truy vấn Supabase, nên thiếu hai biến đầu thì build lỗi.
 4. Deploy. Từ đó mỗi lần push lên GitHub, Vercel tự deploy lại.
 
 **Không deploy lên GitHub Pages được**, vì GitHub Pages chỉ phục vụ file tĩnh, còn web cần server cho trang tìm kiếm, phần làm mới session (`proxy.ts`) và cache.
@@ -102,8 +105,8 @@ Xem bảng giá hiện hành của Vercel và Supabase để biết giới hạn
 
 ## Việc tiếp theo
 
-- [ ] Bảo vệ `/admin` bằng Supabase Auth (đã có sẵn trang `/auth/login` và `proxy.ts`)
-- [ ] Cho trang admin ghi thật vào database bằng Server Actions, kèm `revalidateTag`
+- [ ] Bảo vệ `/admin` bằng Supabase Auth (đã có sẵn trang `/auth/login` và `proxy.ts`), kiểm tra quyền trong `assertCanWrite()`
+- [ ] Sửa công trình (hiện mới có thêm và xoá)
 - [ ] Trang quản trị cho Chủ đề và Thành viên
 - [ ] Phân quyền admin trong RLS thay cho "mọi tài khoản đã đăng nhập"
 - [ ] Thay dữ liệu mẫu bằng dữ liệu thật của nhóm
