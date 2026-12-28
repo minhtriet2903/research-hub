@@ -3,6 +3,7 @@
 // mặc định làm mới sau 15 phút; gọi revalidateTag("publications") v.v. sau khi ghi
 // để làm mới ngay.
 import { cacheTag } from "next/cache";
+import { paperPublicUrl } from "@/lib/papers";
 import { createPublicClient } from "@/lib/supabase/public";
 import type { Member, Publication, PublicationFilters, Topic } from "@/lib/types";
 
@@ -57,7 +58,7 @@ async function getAllPublications(): Promise<Publication[]> {
   const rows = unwrap(
     await createPublicClient()
       .from("publications_with_topics")
-      .select("id, title, authors, year, venue, type, abstract, doi, url, topic_slugs")
+      .select("id, title, authors, year, venue, type, abstract, doi, url, file_path, topic_slugs")
       .order("year", { ascending: false })
       .order("created_at", { ascending: false }),
   );
@@ -70,7 +71,9 @@ async function getAllPublications(): Promise<Publication[]> {
     type: r.type,
     abstract: r.abstract,
     doi: r.doi ?? undefined,
-    url: r.url ?? undefined,
+    // Chỉ giữ link http(s): chặn "javascript:" kể cả khi dữ liệu được nhập thẳng vào DB.
+    url: typeof r.url === "string" && /^https?:\/\//i.test(r.url) ? r.url : undefined,
+    fileUrl: r.file_path ? paperPublicUrl(r.file_path) : undefined,
     topicSlugs: r.topic_slugs,
   }));
 }

@@ -13,7 +13,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           </Link>
           <div className="flex items-center gap-2">
             <NavLinks />
-            {/* Chưa xác thực: bấm là vào thẳng trang admin */}
+            {/* Đã đăng nhập thì vào thẳng /admin; chưa thì proxy chuyển sang /login */}
             <Button asChild size="sm">
               <Link href="/admin">Đăng nhập</Link>
             </Button>

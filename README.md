@@ -11,9 +11,11 @@ Xây dựng bằng **Next.js 16** (App Router, Cache Components), **Supabase** (
 | `/` | Giới thiệu nhóm, số liệu tổng quan, danh sách thành viên |
 | `/topics` | Các chủ đề nghiên cứu, người phụ trách, số công trình của từng chủ đề |
 | `/publications` | Tìm công trình theo từ khoá (gõ không dấu cũng được), lọc theo chủ đề, năm, loại. Bộ lọc nằm trên URL nên có thể chia sẻ link |
-| `/admin` | Trang quản trị: danh sách công trình, thêm và xoá (ghi thẳng vào Supabase) |
+| `/login` | Đăng nhập bằng username và mật khẩu |
+| `/admin` | Trang quản trị (**phải đăng nhập**): danh sách công trình, thêm, xoá, upload PDF |
+| `/admin/users` | Quản lý tài khoản quản trị: tạo, xoá, đặt lại mật khẩu |
 
-> **Cảnh báo:** `/admin` **chưa có đăng nhập**: ai có link cũng vào được và **thêm, xoá được dữ liệu thật**. Chỉ deploy công khai khi đã chấp nhận rủi ro này, hoặc chưa đặt `SUPABASE_SECRET_KEY` trên Vercel (khi đó trang admin vẫn xem được nhưng không ghi được). Khi làm đăng nhập, thêm kiểm tra vào hàm `assertCanWrite()` trong `app/admin/actions.ts`.
+Không có trang tự đăng ký: tài khoản do admin tạo ở `/admin/users`. Tài khoản đầu tiên tạo bằng lệnh `npm run create-admin` (xem [Tạo tài khoản admin đầu tiên](#tạo-tài-khoản-admin-đầu-tiên)).
 
 ## Chạy trên máy
 
@@ -35,20 +37,38 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-hoặc-anon-key>
 SUPABASE_SECRET_KEY=<secret-key>
 ```
 
-`SUPABASE_SECRET_KEY` (mục **API Keys → Secret keys**) có toàn quyền trên database, chỉ dùng trên server cho các thao tác ghi ở trang admin. **Không** thêm tiền tố `NEXT_PUBLIC_`, không commit, không chia sẻ. Thiếu biến này thì web vẫn chạy, chỉ trang admin báo lỗi khi thêm/xoá.
+`SUPABASE_SECRET_KEY` (mục **API Keys → Secret keys**) có toàn quyền trên database, chỉ dùng trên server cho các thao tác ghi ở trang admin. **Không** thêm tiền tố `NEXT_PUBLIC_`, không commit, không chia sẻ. Thiếu biến này thì trang công khai vẫn chạy, nhưng trang admin không ghi được và không tạo được tài khoản.
 
 `.env.local` đã nằm trong `.gitignore`. Đừng điền giá trị thật vào `.env.example`, vì file đó được commit.
 
 ## Thiết lập database
 
-Chạy lần lượt hai file trong **Supabase Dashboard → SQL Editor**:
+Chạy lần lượt các file trong **Supabase Dashboard → SQL Editor**, đúng thứ tự:
 
 1. [`supabase/migrations/20261214000000_init_schema.sql`](supabase/migrations/20261214000000_init_schema.sql): tạo bảng, view và quyền truy cập (RLS).
 2. [`supabase/seed.sql`](supabase/seed.sql): dữ liệu mẫu (tên người và công trình là **hư cấu**, thay bằng dữ liệu thật của nhóm).
+3. [`supabase/migrations/20261227000000_publication_pdf.sql`](supabase/migrations/20261227000000_publication_pdf.sql): cột file PDF và bucket Storage `papers`.
+4. [`supabase/migrations/20261228000000_admin_only_writes.sql`](supabase/migrations/20261228000000_admin_only_writes.sql): chỉ tài khoản admin mới ghi được dữ liệu.
+
+**Chạy migration trước khi push code mới**: nếu code đọc cột mà database chưa có, build trên Vercel sẽ lỗi.
+
+Trong **Authentication → Sign In / Providers**: **tắt "Allow new users to sign up"** (tài khoản do admin tạo), giữ provider **Email** bật.
 
 Mỗi file chỉ chạy một lần: chạy lại sẽ báo lỗi bảng đã tồn tại, hoặc bị trùng dữ liệu.
 
 Nếu dùng Supabase CLI: `npx supabase link --project-ref <ref>` rồi `npx supabase db push` để tạo bảng (không tự chạy seed).
+
+### Tạo tài khoản admin đầu tiên
+
+Sau khi chạy migration và điền `SUPABASE_SECRET_KEY` vào `.env.local`:
+
+```bash
+npm run create-admin -- <username>     # ví dụ: npm run create-admin -- triet
+```
+
+Lệnh hỏi mật khẩu (ít nhất 8 ký tự), rồi tạo tài khoản. Nếu username đã có, lệnh đặt lại mật khẩu và gán quyền admin. Sau đó đăng nhập ở `/login`; các tài khoản tiếp theo tạo ở `/admin/users`.
+
+Username: 3–32 ký tự gồm chữ thường không dấu, số, dấu chấm, gạch dưới, gạch ngang. Bên trong, Supabase lưu username dưới dạng email `<username>@research-hub.invalid` (không có thư nào được gửi).
 
 ### Cấu trúc dữ liệu
 
@@ -61,22 +81,24 @@ Nếu dùng Supabase CLI: `npx supabase link --project-ref <ref>` rồi `npx sup
 | `publication_topics` | Công trình thuộc chủ đề (n-n) |
 | `topics_with_leads`, `publications_with_topics` | View gộp sẵn quan hệ, trả về đúng dạng các kiểu trong `lib/types.ts` |
 
-**Quyền truy cập:** ai cũng đọc được. Thêm, sửa, xoá chỉ dành cho người đã đăng nhập, nhưng **bất kỳ** tài khoản nào đã đăng nhập đều làm được. Cần siết lại khi có phân quyền admin.
+**Quyền truy cập:** ai cũng đọc được. Thêm, sửa, xoá chỉ dành cho tài khoản admin (`app_metadata.role = 'admin'`, chỉ server gán được). Chi tiết bảo mật ở [docs/TECHNICAL.md](docs/TECHNICAL.md) mục 4b.
 
 ## Cấu trúc code
 
 ```
 app/
   (site)/              3 trang công khai + header/footer chung
-  admin/               trang quản trị + Server Actions thêm/xoá (actions.ts)
-  auth/, protected/    luồng đăng nhập có sẵn từ template Supabase (chưa dùng)
+  (site)/login/        trang đăng nhập
+  admin/               trang quản trị + Server Actions (actions.ts); admin/users/ quản lý tài khoản
 components/
   site/                thành phần của trang công khai
-  admin/               bảng và form quản lý công trình
+  admin/               bảng, form quản lý công trình và tài khoản
+  auth/                form đăng nhập
   ui/                  shadcn/ui
 lib/
   types.ts             kiểu dữ liệu dùng chung
   data/index.ts        lớp truy cập dữ liệu: các trang chỉ lấy dữ liệu qua đây
+  auth/                quy tắc username, kiểm tra phiên (requireAdmin), login/logout
   supabase/            client Supabase: public.ts (đọc dữ liệu công khai), admin.ts (ghi bằng secret key, chỉ server)
 supabase/              migration và seed
 ```
@@ -91,7 +113,7 @@ Tìm kiếm công trình lấy toàn bộ danh sách rồi lọc trên server Ne
 
 1. Đẩy code lên GitHub.
 2. Trên [vercel.com](https://vercel.com), chọn **Add New → Project** và import repo.
-3. Thêm các biến `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (và `SUPABASE_SECRET_KEY` nếu muốn trang admin ghi được) trong **Settings → Environment Variables**. Lúc build cũng truy vấn Supabase, nên thiếu hai biến đầu thì build lỗi.
+3. Thêm các biến `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` và `SUPABASE_SECRET_KEY` trong **Settings → Environment Variables**. Lúc build cũng truy vấn Supabase, nên thiếu hai biến đầu thì build lỗi.
 4. Deploy. Từ đó mỗi lần push lên GitHub, Vercel tự deploy lại.
 
 **Không deploy lên GitHub Pages được**, vì GitHub Pages chỉ phục vụ file tĩnh, còn web cần server cho trang tìm kiếm, phần làm mới session (`proxy.ts`) và cache.
@@ -105,10 +127,9 @@ Xem bảng giá hiện hành của Vercel và Supabase để biết giới hạn
 
 ## Việc tiếp theo
 
-- [ ] Bảo vệ `/admin` bằng Supabase Auth (đã có sẵn trang `/auth/login` và `proxy.ts`), kiểm tra quyền trong `assertCanWrite()`
 - [ ] Sửa công trình (hiện mới có thêm và xoá)
 - [ ] Trang quản trị cho Chủ đề và Thành viên
-- [ ] Phân quyền admin trong RLS thay cho "mọi tài khoản đã đăng nhập"
+- [ ] Đổi mật khẩu của chính mình
 - [ ] Thay dữ liệu mẫu bằng dữ liệu thật của nhóm
 
 ## Lệnh
@@ -119,3 +140,4 @@ Xem bảng giá hiện hành của Vercel và Supabase để biết giới hạn
 | `npm run build` | Build production (cần biến môi trường và Supabase đang chạy) |
 | `npm run start` | Chạy bản đã build |
 | `npm run lint` | Kiểm tra lint |
+| `npm run create-admin -- <username>` | Tạo tài khoản admin (hoặc đặt lại mật khẩu) |

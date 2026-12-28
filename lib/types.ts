@@ -36,6 +36,8 @@ export type Publication = {
   abstract: string;
   doi?: string;
   url?: string;
+  /** Link tải file PDF đính kèm (Supabase Storage), nếu có */
+  fileUrl?: string;
 };
 
 export type PublicationFilters = {

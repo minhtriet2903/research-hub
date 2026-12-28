@@ -47,17 +47,19 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
 
-  // Chỉ những đường dẫn trong danh sách này mới bắt đăng nhập; mọi trang khác vào tự do.
-  // Khi làm đăng nhập cho trang quản trị, thêm "/admin" vào đây.
-  const PROTECTED_PATHS = ["/protected"];
-  const isProtected = PROTECTED_PATHS.some(
-    (p) => request.nextUrl.pathname === p || request.nextUrl.pathname.startsWith(`${p}/`),
-  );
+  // Chỉ những đường dẫn trong danh sách này mới bắt đăng nhập (và phải là admin);
+  // mọi trang khác vào tự do. Đây là lớp chặn trang; Server Action vẫn tự kiểm tra
+  // bằng requireAdmin() (lib/auth/session.ts) vì action gọi thẳng được, không qua trang.
+  const PROTECTED_PATHS = ["/admin"];
+  const { pathname } = request.nextUrl;
+  const isProtected = PROTECTED_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const isAdmin = user?.app_metadata?.role === "admin";
 
-  if (isProtected && !user) {
-    // no user, potentially respond by redirecting the user to the login page
+  if (isProtected && !isAdmin) {
     const url = request.nextUrl.clone();
-    url.pathname = "/auth/login";
+    url.pathname = "/login";
+    url.search = "";
+    url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);
   }
 

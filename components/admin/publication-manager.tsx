@@ -3,8 +3,11 @@
 // Thêm/xoá gọi Server Actions (app/admin/actions.ts) ghi thẳng vào Supabase.
 // Sau khi ghi, server gửi lại danh sách mới qua props `publications`.
 import { useOptimistic, useState, useTransition } from "react";
-import { Loader2, Plus, Trash2, X } from "lucide-react";
+import { FileText, Loader2, Plus, Trash2, X } from "lucide-react";
 import { addPublication, deletePublication } from "@/app/admin/actions";
+import { MAX_PAPER_LABEL } from "@/lib/papers";
+import { AttachPaperButton } from "./attach-paper-button";
+import { uploadPaper } from "./upload-paper";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +26,7 @@ export function PublicationManager({
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startSaving] = useTransition();
+  const [savingStep, setSavingStep] = useState("");
   const [, startDeleting] = useTransition();
   // Ẩn ngay dòng đang xoá, không chờ server trả về
   const [visible, removeOptimistic] = useOptimistic(publications, (list, id: string) =>
@@ -33,8 +37,18 @@ export function PublicationManager({
   function handleAdd(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
+    // File không gửi qua Server Action: upload thẳng lên Storage, chỉ gửi đường dẫn.
+    const file = formData.get("file");
+    formData.delete("file");
     setError(null);
     startSaving(async () => {
+      if (file instanceof File && file.size > 0) {
+        setSavingStep("Đang tải file…");
+        const upload = await uploadPaper(file);
+        if (!upload.ok) return setError(upload.error);
+        formData.set("file_path", upload.path);
+      }
+      setSavingStep("Đang lưu…");
       const result = await addPublication(formData);
       if (result.ok) setShowForm(false);
       else setError(result.error);
@@ -130,6 +144,10 @@ export function PublicationManager({
               <Input id="url" name="url" type="url" placeholder="https://..." />
             </div>
             <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <Label htmlFor="file">File PDF (không bắt buộc, tối đa {MAX_PAPER_LABEL})</Label>
+              <Input id="file" name="file" type="file" accept="application/pdf,.pdf" className="py-1.5" />
+            </div>
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
               <span className="text-sm font-medium">Chủ đề</span>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
                 {topics.map((t) => (
@@ -151,7 +169,13 @@ export function PublicationManager({
               Huỷ
             </Button>
             <Button type="submit" disabled={isSaving}>
-              {isSaving && <Loader2 className="animate-spin" />} Lưu
+              {isSaving ? (
+                <>
+                  <Loader2 className="animate-spin" /> {savingStep}
+                </>
+              ) : (
+                "Lưu"
+              )}
             </Button>
           </div>
         </form>
@@ -165,13 +189,14 @@ export function PublicationManager({
               <th className="px-4 py-3 font-medium">Năm</th>
               <th className="px-4 py-3 font-medium">Loại</th>
               <th className="px-4 py-3 font-medium">Chủ đề</th>
+              <th className="px-4 py-3 font-medium">PDF</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
           <tbody className="divide-y">
             {visible.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
+                <td colSpan={6}className="px-4 py-10 text-center text-muted-foreground">
                   Chưa có công trình nào.
                 </td>
               </tr>
@@ -187,7 +212,22 @@ export function PublicationManager({
                 <td className="px-4 py-3 text-xs text-muted-foreground">
                   {p.topicSlugs.map((s) => topicName.get(s) ?? s).join(", ") || "—"}
                 </td>
-                <td className="px-4 py-3 text-right">
+                <td className="px-4 py-3">
+                  {p.fileUrl ? (
+                    <a
+                      href={p.fileUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-medium underline-offset-4 hover:underline"
+                    >
+                      <FileText className="h-4 w-4" /> Xem
+                    </a>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
+                </td>
+                <td className="whitespace-nowrap px-4 py-3 text-right">
+                  <AttachPaperButton publicationId={p.id} hasFile={!!p.fileUrl} onError={setError} />
                   <Button
                     variant="ghost"
                     size="icon"

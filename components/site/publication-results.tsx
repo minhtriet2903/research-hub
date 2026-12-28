@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, FileDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { searchPublications } from "@/lib/data";
 import {
@@ -72,12 +72,22 @@ export async function PublicationResults({
                 <p className="text-sm">{p.authors.join(", ")}</p>
                 <p className="text-sm italic text-muted-foreground">{p.venue}</p>
                 <p className="text-sm text-muted-foreground">{p.abstract}</p>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {p.topicSlugs.map((slug) => (
                     <Badge key={slug} variant="outline" className="font-normal">
                       {topicName.get(slug) ?? slug}
                     </Badge>
                   ))}
+                  {p.fileUrl && (
+                    <a
+                      href={p.fileUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="ml-auto inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium hover:bg-accent"
+                    >
+                      <FileDown className="h-3.5 w-3.5" /> Tải PDF
+                    </a>
+                  )}
                 </div>
               </li>
             );
